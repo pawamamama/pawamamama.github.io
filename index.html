@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>pawamamama 的补丁单</title>
+  <meta name="description" content="自学写代码，爱给好用的开源工具补最后一块：插件、汉化、修 bug。">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23F7F8F2'/%3E%3Crect x='5' y='13' width='22' height='9' fill='%23F4F06A' transform='rotate(-6 16 16)'/%3E%3Ctext x='16' y='22' font-family='monospace' font-weight='700' font-size='16' text-anchor='middle' fill='%232B2F36'%3E+%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/400.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5/700.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="printer">
+    <span class="led" aria-hidden="true"></span>
+    <span class="status" id="status" aria-live="polite">正在装纸</span>
+    <button class="skip" id="skip" type="button">跳过动画</button>
+  </header>
+
+  <main class="sheet" id="sheet">
+    <noscript>
+      <p class="noscript">这页要用 JavaScript 打印内容。也可以直接去 <a href="https://github.com/pawamamama">github.com/pawamamama</a> 看。</p>
+    </noscript>
+  </main>
+
+  <canvas id="trail" aria-hidden="true"></canvas>
+  <script src="main.js" type="module"></script>
+</body>
+</html>

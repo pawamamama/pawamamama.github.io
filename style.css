@@ -1,0 +1,311 @@
+/* 补丁单：连续打印纸 + 终端会话 + 手写批注 */
+:root {
+  --desk: #3A4A5C;
+  --desk-dark: #2C3947;
+  --paper: #F7F8F2;
+  --bar: #DDEBD9;
+  --ink: #2B2F36;
+  --ink-soft: #686F78;
+  --hl: #F4F06A;
+  --red: #C8323C;
+  --blue: #2A4FBF;
+  --lh: 28px;
+  --note-w: 210px;
+  --hole-w: 44px;
+  --mono: "JetBrains Mono", "Cascadia Mono", Consolas, "Microsoft YaHei", "PingFang SC", monospace;
+  --hand: "LXGW WenKai", "Kaiti SC", KaiTi, STKaiti, serif;
+}
+
+* { box-sizing: border-box; }
+
+html { scroll-padding-top: 64px; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 255, 255, .06), transparent 60%),
+    var(--desk);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 15px;
+  line-height: var(--lh);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-decoration: underline dotted 1px; text-underline-offset: 4px; }
+a:focus-visible, button:focus-visible, input:focus-visible {
+  outline: 2px dashed var(--blue);
+  outline-offset: 3px;
+}
+
+/* ---------- 打印机出纸口 ---------- */
+.printer {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 20;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 max(20px, calc(50vw - 520px));
+  background: linear-gradient(#33414f, var(--desk-dark));
+  box-shadow: 0 6px 0 -3px #1d252e, 0 10px 18px rgba(0, 0, 0, .35);
+  color: #cfd6cc;
+  font-size: 13px;
+}
+.led {
+  width: 9px; height: 9px; border-radius: 50%;
+  background: #f0a63a;
+  box-shadow: 0 0 8px #f0a63a;
+  animation: blink .5s steps(2) infinite;
+}
+.printer.done .led { background: #7fd08a; box-shadow: 0 0 8px #7fd08a; animation: none; }
+.status { flex: 1; }
+.skip {
+  font: inherit;
+  color: #cfd6cc;
+  background: transparent;
+  border: 1px solid rgba(207, 214, 204, .35);
+  border-radius: 3px;
+  padding: 2px 10px;
+  cursor: pointer;
+}
+.skip:hover { border-color: #cfd6cc; }
+.printer.done .skip { visibility: hidden; }
+
+@keyframes blink { 50% { opacity: .25; } }
+
+/* ---------- 打印纸本体 ---------- */
+.sheet {
+  position: relative;
+  max-width: 1080px;
+  margin: 48px auto 96px;
+  padding: calc(var(--lh) * 2) calc(var(--hole-w) + 40px) calc(var(--lh) * 2);
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--bar) 0 calc(var(--lh) * 2),
+    var(--paper) calc(var(--lh) * 2) calc(var(--lh) * 4)
+  );
+  box-shadow: 0 24px 50px rgba(0, 0, 0, .35);
+  animation: feed 900ms cubic-bezier(.2, .7, .2, 1) both;
+}
+/* 两侧齿孔条 */
+.sheet::before,
+.sheet::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  width: var(--hole-w);
+  background:
+    radial-gradient(circle at 50% 50%, var(--desk) 0 6px, rgba(0, 0, 0, .18) 6.5px 7.2px, transparent 7.6px)
+      0 0 / 100% var(--lh) repeat-y,
+    var(--paper);
+}
+.sheet::before { left: 0; border-right: 1px dashed rgba(43, 47, 54, .22); }
+.sheet::after { right: 0; border-left: 1px dashed rgba(43, 47, 54, .22); }
+
+@keyframes feed { from { transform: translateY(-60px); clip-path: inset(0 0 100% 0); } to { transform: none; clip-path: inset(0 0 0 0); } }
+
+.noscript { padding: var(--lh) 0; }
+
+/* 每一“页”之间是一条撕纸虚线 */
+.page { position: relative; }
+.page + .page { margin-top: calc(var(--lh) * 2); padding-top: calc(var(--lh) * 2); }
+.page + .page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(-1 * (var(--hole-w) + 40px));
+  right: calc(-1 * (var(--hole-w) + 40px));
+  border-top: 2px dashed rgba(43, 47, 54, .28);
+}
+.pageno {
+  position: absolute;
+  top: calc(var(--lh) * -0.5);
+  right: 0;
+  padding: 0 8px;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: 12px;
+  line-height: var(--lh);
+  transform: translateY(-50%);
+}
+
+/* 一行打印内容：先隐藏，打印时从左往右“走针” */
+.ln { visibility: hidden; min-height: var(--lh); }
+.ln.on { visibility: visible; animation: print 160ms steps(10) both; }
+@keyframes print { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--note-w);
+  column-gap: 40px;
+}
+.row > .main { min-width: 0; max-width: 66ch; }
+
+/* ---------- 终端命令行 ---------- */
+.cmd { color: var(--ink); white-space: pre-wrap; }
+.ps1 { color: var(--ink-soft); }
+.comment { color: var(--ink-soft); }
+.caret {
+  display: inline-block;
+  width: .6em;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -3px;
+  background: var(--ink);
+  animation: blink 1s steps(2) infinite;
+}
+
+/* ---------- 抬头：超大名字 ---------- */
+.name {
+  margin: 0;
+  /* 10 个等宽字符 + 光标约 6.5em，上限 88px 正好塞进 66ch 的正文栏 */
+  font-size: clamp(40px, 7.4vw, 88px);
+  line-height: calc(var(--lh) * 4);
+  font-weight: 700;
+  letter-spacing: -.035em;
+  /* 针式打印机加粗是“同一位置再打一遍”，这里用错位阴影模拟 */
+  text-shadow: 1.5px 0 0 rgba(43, 47, 54, .55), 0 0 1px rgba(43, 47, 54, .4);
+  white-space: nowrap;
+}
+.name .caret { width: .5em; height: .82em; vertical-align: -.06em; }
+
+/* ---------- diff ---------- */
+.diff { margin-top: var(--lh); }
+.meta { color: var(--ink-soft); }
+.del, .add { position: relative; width: fit-content; max-width: 100%; padding-right: 6px; }
+.del { color: var(--ink-soft); }
+/* 红笔划掉：一条略微倾斜、粗细不均的笔画 */
+.del::after {
+  content: "";
+  position: absolute;
+  left: -4px; right: -2px; top: 50%;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--red);
+  transform: rotate(-.6deg) scaleX(0);
+  transform-origin: left center;
+}
+.del.on::after { animation: strike 420ms 220ms cubic-bezier(.5, 0, .2, 1) forwards; }
+@keyframes strike { to { transform: rotate(-.6deg) scaleX(1); } }
+
+.add, .mark {
+  background-image: linear-gradient(100deg, transparent .2em, var(--hl) .35em, var(--hl) calc(100% - .3em), transparent calc(100% - .1em));
+  background-repeat: no-repeat;
+  background-size: 0% 78%;
+  background-position: 0 60%;
+}
+.add.on { animation: print 160ms steps(10) both, swipe 520ms 260ms cubic-bezier(.3, 0, .2, 1) forwards; }
+@keyframes swipe { to { background-size: 100% 78%; } }
+
+/* ---------- 手写批注 ---------- */
+.note {
+  align-self: start;
+  font-family: var(--hand);
+  font-size: 19px;
+  line-height: var(--lh);
+  color: var(--red);
+  transform: rotate(-2.5deg) translateY(4px);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.note.blue { color: var(--blue); font-size: 21px; transform: rotate(-1.5deg); }
+.note.on { opacity: 1; }
+.note svg { display: block; width: 46px; height: 18px; margin-bottom: 2px; overflow: visible; }
+.note path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 80; stroke-dashoffset: 80; }
+.note.on path { transition: stroke-dashoffset 500ms ease 150ms; stroke-dashoffset: 0; }
+
+/* ---------- 项目条目 ---------- */
+.hunk { margin-top: var(--lh); }
+.hunk .main { border-left: 2px solid rgba(43, 47, 54, .22); padding-left: 16px; }
+.hhead { display: flex; justify-content: space-between; gap: 16px; }
+.pname {
+  font-weight: 700;
+  text-decoration: none;
+  background-image: linear-gradient(100deg, transparent .2em, var(--hl) .35em, var(--hl) calc(100% - .3em), transparent calc(100% - .1em));
+  background-repeat: no-repeat;
+  background-size: 0% 78%;
+  background-position: 0 60%;
+  transition: background-size 260ms cubic-bezier(.3, 0, .2, 1);
+  overflow-wrap: anywhere;
+}
+.hunk:hover .pname, .pname:focus-visible { background-size: 100% 78%; }
+.lang { color: var(--ink-soft); flex: none; }
+.hstat { font-weight: 700; }
+.hstat .plus { color: #2f7d43; }
+.hlinks { color: var(--ink-soft); font-size: 13px; display: flex; flex-wrap: wrap; column-gap: 20px; }
+
+/* 已停更：盖一个红色印章 */
+.stamp {
+  display: inline-block;
+  padding: 0 10px;
+  border: 2px solid var(--red);
+  border-radius: 4px;
+  color: var(--red);
+  font-family: var(--hand);
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: .15em;
+  transform: rotate(-7deg);
+  opacity: 0;
+}
+.hstat.on .stamp { animation: stamp 360ms 200ms cubic-bezier(.2, 1.4, .4, 1) forwards; }
+@keyframes stamp { from { opacity: 0; transform: rotate(-7deg) scale(1.9); } to { opacity: .88; transform: rotate(-7deg) scale(1); } }
+
+/* ---------- 最后一页：可以打字的终端 ---------- */
+.out { white-space: pre-wrap; overflow-wrap: anywhere; }
+.out.err { color: var(--red); }
+.prompt-line { display: flex; align-items: baseline; gap: 1ch; }
+.prompt-line input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  padding: 0;
+  caret-color: var(--ink);
+}
+.prompt-line input:focus { outline: none; }
+.prompt-line:focus-within { background: rgba(244, 240, 106, .35); }
+
+/* ---------- 荧光笔拖尾 ---------- */
+#trail {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: .62;
+}
+
+/* ---------- 窄屏 ---------- */
+@media (max-width: 820px) {
+  :root { --hole-w: 22px; --lh: 26px; }
+  body { font-size: 14px; }
+  .sheet { padding-left: calc(var(--hole-w) + 16px); padding-right: calc(var(--hole-w) + 16px); }
+  .page + .page::before { left: calc(-1 * (var(--hole-w) + 16px)); right: calc(-1 * (var(--hole-w) + 16px)); }
+  .sheet::before, .sheet::after {
+    background:
+      radial-gradient(circle at 50% 50%, var(--desk) 0 4px, transparent 4.6px) 0 0 / 100% var(--lh) repeat-y,
+      var(--paper);
+  }
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .note { transform: rotate(-1.5deg); margin: 4px 0 0 18px; }
+  .note svg { display: none; }
+  .name { white-space: normal; overflow-wrap: anywhere; line-height: 1.15; padding: var(--lh) 0; }
+  .hhead { flex-wrap: wrap; }
+}
+
+/* 不想看动效的人：直接显示全部 */
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .ln.on, .add.on, .led, .caret { animation: none !important; }
+  .del::after { transform: rotate(-.6deg) scaleX(1); }
+  .add { background-size: 100% 78%; }
+  .stamp { opacity: .88; }
+  .note path { stroke-dashoffset: 0; }
+  #trail { display: none; }
+}
