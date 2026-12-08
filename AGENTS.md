@@ -21,6 +21,10 @@ node scripts/build.mjs
 
 脚本会顺带同步这份副本。
 
+## 发布
+
+GitHub Pages 从 `main` 分支根目录发布，没有 Actions 部署流程。不要加回 `upload-pages-artifact` 的 workflow；之前实测它只打包了一个文件。
+
 ## 本地预览
 
 ```bash
