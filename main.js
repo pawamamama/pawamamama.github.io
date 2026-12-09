@@ -105,8 +105,24 @@ function terminalPage(no) {
       '，改 data/projects.json 就能加项目。'));
 }
 
+function snakePage(no) {
+  // 贡献蛇由个人页仓库的 Action 每天生成，这里直接引用；本地预览时用同目录的临时副本
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  const src = local ? '_snake.svg' : `https://raw.githubusercontent.com/${LOGIN}/${LOGIN}/main/assets/snake.svg`;
+  return el('section', { class: 'page', 'aria-label': '贡献热力图' },
+    el('span', { class: 'pageno', text: `第 ${no} 页` }),
+    cmdLine(`gh api graphql -f query='contributionsCollection' | render snake`),
+    el('div', { class: 'ln comment', text: '# 这一年的提交，蛇吃掉的每一格都是一次贡献' }),
+    el('div', { class: 'ln snake' },
+      el('img', { src, alt: 'GitHub 贡献热力图上的贪吃蛇动画', loading: 'lazy', width: '816', height: '112' })),
+    el('div', { class: 'ln snake-note' }, '由 ',
+      el('a', { href: `https://github.com/${LOGIN}/${LOGIN}/actions`, text: 'GitHub Action' }),
+      ' 每天自动生成，数据来自 GitHub 的贡献记录。'));
+}
+
 function render(sheet, data) {
-  const pages = [heroPage(data.profile)];
+  // 顺序：介绍 → 贡献蛇热力图 → 各分组 → 终端
+  const pages = [heroPage(data.profile), snakePage(2)];
   for (const role of data.roles) {
     const list = data.projects.filter((p) => p.role === role.id);
     if (list.length) pages.push(rolePage(role, list, pages.length + 1));
@@ -117,26 +133,76 @@ function render(sheet, data) {
 }
 
 // ---------- 打印机 ----------
+// 标准做法（参考 george-m8/chris-birthday-card 的 print.js）：
+// 纸不动，每个内容元素用 max-height 从 0 一格一格长到自身高度，形成出纸的顿挫感。
+// 不做任何坐标计算，所以滚动、缩放、字体加载都不会让它错位。
 function makePrinter(pages, bar) {
   const st = { done: -1, want: 0, busy: false, skip: calm };
   const status = bar.querySelector('.status');
   const wait = (ms) => (st.skip ? Promise.resolve() : new Promise((r) => setTimeout(r, ms)));
 
-  async function typeLine(line) {
+  // 页高度跟着"已展开内容的底部"走：纸只长到已打印的那一行，不会提前铺开
+  function growPage(page) {
+    if (st.skip) return;
+    // 先放开页高再测量，否则页被 max-height 限制时子元素位置会偏小
+    page.style.maxHeight = 'none';
+    const top = page.getBoundingClientRect().top;
+    let bottom = top;
+    for (const node of page.querySelectorAll('.ln.on, .note.on')) {
+      const b = node.getBoundingClientRect().bottom;
+      if (b > bottom) bottom = b;
+    }
+    page.style.maxHeight = `${Math.max(0, Math.ceil(bottom - top))}px`;
+  }
+
+  // 一行从 0 长到自身高度：每 26ms 走一格，一格 8px；页高同步跟着长
+  async function feed(line, page) {
+    line.classList.add('on');
+    if (st.skip) return;
+    const target = line.scrollHeight;
+    const STEP = 8;
+    const TICK = 26;
+    for (let h = STEP; h < target; h += STEP) {
+      line.style.maxHeight = `${h}px`;
+      growPage(page);
+      await wait(TICK);
+    }
+    line.style.maxHeight = `${target}px`;
+    growPage(page);
+    await wait(TICK);
+  }
+
+  // 命令行：等这一行出纸到位，文字再按字符数一格一格显出来
+  async function typeLine(line, page) {
     const target = line.querySelector('.typed');
     const text = line.dataset.type;
-    line.classList.add('on');
-    for (let i = 1; i <= text.length; i++) {
-      target.textContent = text.slice(0, i);
-      await wait(22);
+    target.textContent = text;
+    await feed(line, page);
+    if (st.skip) return;
+    line.classList.add('typing');
+    const perChar = Math.max(1, Math.round(text.length / 14));
+    for (let i = perChar; i < text.length; i += perChar) {
+      line.style.setProperty('--chars', String(i));
+      await wait(24);
     }
+    line.style.setProperty('--chars', String(text.length));
+    line.classList.remove('typing');
   }
 
   async function printPage(page) {
+    // 页容器先显示（高度仍是 0），行逐格展开时页高同步增长
+    page.classList.add('on');
     for (const line of page.querySelectorAll('.ln, .note')) {
-      if (line.dataset.type) await typeLine(line);
-      else line.classList.add('on');
-      await wait(line.classList.contains('note') ? 120 : 45);
+      // 手写批注不是打印出来的：等这一行出纸到位后淡入
+      if (line.classList.contains('note')) {
+        line.classList.add('on');
+        growPage(page);
+        await wait(140);
+        continue;
+      }
+      if (line.dataset.type) await typeLine(line, page);
+      else await feed(line, page);
+      await wait(40);
     }
   }
 
@@ -157,8 +223,15 @@ function makePrinter(pages, bar) {
   }
 
   return {
-    request(i) { st.want = Math.max(st.want, i); pump(); },
-    skipAll() { st.skip = true; st.want = pages.length - 1; pump(); },
+    request(i) {
+      st.want = Math.max(st.want, i);
+      pump();
+    },
+    skipAll() {
+      st.skip = true;
+      st.want = pages.length - 1;
+      pump();
+    },
   };
 }
 
@@ -202,16 +275,7 @@ async function main() {
   }
   const pages = render(sheet, data);
   const printer = makePrinter(pages, bar);
-  document.getElementById('skip').addEventListener('click', () => {
-    // 跳过时连出纸动画一起收掉，避免纸还在裁切、内容已经在下面打印
-    sheet.getAnimations?.().forEach((a) => { try { a.finish(); } catch { /* 已结束 */ } });
-    printer.skipAll();
-  });
-  if (!calm) {
-    // 等纸张出纸动画结束再开始打印，否则前几行会被裁切遮住，最后一起冒出来
-    const feed = sheet.getAnimations?.()[0];
-    if (feed) await feed.finished.catch(() => {});
-  }
+  document.getElementById('skip').addEventListener('click', () => printer.skipAll());
   if (calm) printer.skipAll();
   else watchPages(pages, printer);
   const trail = startTrail(document.getElementById('trail'));
