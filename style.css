@@ -276,6 +276,9 @@ a:focus-visible, button:focus-visible, input:focus-visible {
 #trail {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
   z-index: 15;
   pointer-events: none;
   mix-blend-mode: multiply;

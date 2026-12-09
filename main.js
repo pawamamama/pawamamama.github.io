@@ -121,7 +121,6 @@ function makePrinter(pages, bar) {
   const st = { done: -1, want: 0, busy: false, skip: calm };
   const status = bar.querySelector('.status');
   const wait = (ms) => (st.skip ? Promise.resolve() : new Promise((r) => setTimeout(r, ms)));
-  const pace = () => (st.want - st.done > 1 ? 0.3 : 1); // 落后太多就加速追上
 
   async function typeLine(line) {
     const target = line.querySelector('.typed');
@@ -129,7 +128,7 @@ function makePrinter(pages, bar) {
     line.classList.add('on');
     for (let i = 1; i <= text.length; i++) {
       target.textContent = text.slice(0, i);
-      await wait(22 * pace());
+      await wait(22);
     }
   }
 
@@ -137,7 +136,7 @@ function makePrinter(pages, bar) {
     for (const line of page.querySelectorAll('.ln, .note')) {
       if (line.dataset.type) await typeLine(line);
       else line.classList.add('on');
-      await wait((line.classList.contains('note') ? 120 : 45) * pace());
+      await wait(line.classList.contains('note') ? 120 : 45);
     }
   }
 
@@ -203,7 +202,16 @@ async function main() {
   }
   const pages = render(sheet, data);
   const printer = makePrinter(pages, bar);
-  document.getElementById('skip').addEventListener('click', () => printer.skipAll());
+  document.getElementById('skip').addEventListener('click', () => {
+    // 跳过时连出纸动画一起收掉，避免纸还在裁切、内容已经在下面打印
+    sheet.getAnimations?.().forEach((a) => { try { a.finish(); } catch { /* 已结束 */ } });
+    printer.skipAll();
+  });
+  if (!calm) {
+    // 等纸张出纸动画结束再开始打印，否则前几行会被裁切遮住，最后一起冒出来
+    const feed = sheet.getAnimations?.()[0];
+    if (feed) await feed.finished.catch(() => {});
+  }
   if (calm) printer.skipAll();
   else watchPages(pages, printer);
   const trail = startTrail(document.getElementById('trail'));

@@ -13,8 +13,11 @@ export function startTrail(canvas) {
 
   const resize = () => {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = innerWidth * dpr;
-    canvas.height = innerHeight * dpr;
+    // 用画布实际可见尺寸，不用 innerWidth：innerWidth 含滚动条，会和 CSS 的 100% 差十几像素
+    const w = canvas.clientWidth || document.documentElement.clientWidth || innerWidth;
+    const h = canvas.clientHeight || document.documentElement.clientHeight || innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   resize();
