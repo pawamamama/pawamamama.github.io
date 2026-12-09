@@ -128,7 +128,7 @@ function makePrinter(pages, bar) {
     line.classList.add('on');
     for (let i = 1; i <= text.length; i++) {
       target.textContent = text.slice(0, i);
-      await wait(22);
+      await wait(26);
     }
   }
 
@@ -136,7 +136,7 @@ function makePrinter(pages, bar) {
     for (const line of page.querySelectorAll('.ln, .note')) {
       if (line.dataset.type) await typeLine(line);
       else line.classList.add('on');
-      await wait(line.classList.contains('note') ? 120 : 45);
+      await wait(line.classList.contains('note') ? 160 : 60);
     }
   }
 
@@ -144,6 +144,10 @@ function makePrinter(pages, bar) {
     if (st.busy) return;
     st.busy = true;
     while (st.done < st.want) {
+      if (st.done >= 0) {
+        status.textContent = `换页中，准备打印第 ${st.done + 2} 页`;
+        await wait(650);
+      }
       status.textContent = `正在打印第 ${st.done + 2} 页，共 ${pages.length} 页`;
       await printPage(pages[++st.done]);
     }
@@ -165,7 +169,7 @@ function makePrinter(pages, bar) {
 function watchPages(pages, printer) {
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) if (e.isIntersecting) printer.request(pages.indexOf(e.target));
-  }, { rootMargin: '0px 0px -15% 0px' });
+  }, { rootMargin: '0px 0px -55% 0px' });
   pages.forEach((p) => io.observe(p));
 }
 
