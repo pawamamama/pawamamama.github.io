@@ -16,10 +16,14 @@ pawamamama/pawamamama/data/projects.json
 
 ```bash
 cd ../profile
-node scripts/build.mjs
+SKIP_SHOT=1 node scripts/full-a.mjs
 ```
 
-脚本会顺带同步这份副本。
+新脚本**不再同步**这份副本（2026-12-11 起）。线上页面读的是个人页仓库的 raw 数据，不受影响；本地预览需要最新数据时手动复制：
+
+```bash
+cp ../profile/data/projects.json data/projects.json
+```
 
 ## 发布
 
