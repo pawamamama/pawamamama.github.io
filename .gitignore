@@ -1,0 +1,3 @@
+# 本地预览用的贡献蛇副本（main.js 在 localhost 下读 _snake.svg；线上读个人页仓库的 assets/snake.svg）
+_snake.svg
+_snake-dark.svg
